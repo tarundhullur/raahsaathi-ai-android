@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated pedestrian profile, accessibility preferences, and authorization role for RaahSaathi AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In or profile settings."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL from Google Sign-In."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"],
+          "description": "Authorization role. Self-created accounts are strictly 'member'; only verified admins may hold or assign 'admin'."
+        },
+        "accessibilityMode": {
+          "type": "string",
+          "enum": ["BLIND", "LOW_VISION", "STANDARD"],
+          "description": "Selected accessibility interaction mode."
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferred spoken guidance language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "role",
+        "accessibilityMode",
+        "language",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedPlace": {
+      "title": "SavedPlace",
+      "description": "A user-owned saved or recent pedestrian destination synced privately under their account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the destination."
+        },
+        "address": {
+          "type": "string",
+          "description": "Formatted street address or landmark details."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "WGS84 latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "WGS84 longitude (-180 to 180)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Destination category such as Transit, Hospital, Pharmacy, or Custom."
+        },
+        "saved": {
+          "type": "boolean",
+          "description": "Whether the destination is pinned as a saved favorite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the place record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the place record was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "address",
+        "latitude",
+        "longitude",
+        "category",
+        "saved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ObstacleReport": {
+      "title": "ObstacleReport",
+      "description": "Authenticated community sidewalk hazard report with role-based verification and status workflow.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Reporter Firebase Auth UID."
+        },
+        "reporterName": {
+          "type": "string",
+          "description": "Public display label of the pedestrian who submitted the report."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "ROAD_CONSTRUCTION",
+            "BROKEN_FOOTPATH",
+            "OPEN_MANHOLE",
+            "PARKED_VEHICLE",
+            "BLOCKED_SIDEWALK",
+            "FALLEN_TREE",
+            "UNSAFE_CROSSING",
+            "OTHER"
+          ],
+          "description": "Hazard classification."
+        },
+        "description": {
+          "type": "string",
+          "description": "Pedestrian-friendly description of the obstacle."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "WGS84 latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "WGS84 longitude (-180 to 180)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "REPORTED_UNVERIFIED",
+            "VERIFIED",
+            "RESOLVED",
+            "OUTDATED"
+          ],
+          "description": "Workflow state. New member reports start as REPORTED_UNVERIFIED; admins may set VERIFIED; RESOLVED is terminal for non-admins."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["community", "private"],
+          "description": "Visibility scope controlling list and read authorization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the obstacle was reported."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "reporterName",
+        "category",
+        "description",
+        "latitude",
+        "longitude",
+        "status",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": "object",
+      "description": "Server-managed administrator UID registry; clients may only check their own admin document and cannot write."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile and authorization role document, strictly scoped to the owner or an admin."
+    },
+    "/users/{userId}/places/{placeId}": {
+      "schema": "SavedPlace",
+      "description": "Private user-owned saved and recent destinations subcollection."
+    },
+    "/obstacle_reports/{reportId}": {
+      "schema": "ObstacleReport",
+      "description": "Community-shared pedestrian obstacle reports with tiered owner, contributor, and admin update authorization."
+    }
+  }
+}

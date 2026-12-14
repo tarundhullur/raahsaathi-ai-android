@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">RaahSaathi AI</string>
+    <string name="app_tagline">Your Eyes-Free Companion. Your Path to Independence.</string>
+    <string name="safety_mobility_disclaimer">RaahSaathi AI is an assistive companion and is not a certified safety or mobility aid. It never replaces a white cane, guide dog, or safe street-crossing practices.</string>
+    <string name="safety_route_disclaimer">Mapped routes come from OpenStreetMap and are not guaranteed to include accessible sidewalks, tactile paving, safe crossings, or obstacle-free paths.</string>
+    <string name="safety_camera_disclaimer">Camera-based obstacle detection can miss objects, misclassify obstacles, or provide delayed alerts. Never rely on the screen while walking.</string>
+    <string name="demo_mode_banner">AI obstacle detection is currently in demonstration mode.</string>
+    <string name="dashboard_prompt_where">Where would you like to go?</string>
+    <string name="action_start_navigation">Start Navigation</string>
+    <string name="action_stop_navigation">Stop Navigation</string>
+    <string name="action_explore_nearby">Explore Nearby</string>
+    <string name="action_camera_assistance">Camera Assistance</string>
+    <string name="action_voice_assistant">Voice Assistant</string>
+    <string name="action_report_obstacle">Report an Obstacle</string>
+    <string name="action_emergency_support">Emergency Support</string>
+    <string name="action_settings">Settings</string>
+</resources>

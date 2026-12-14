@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && !id.matches('.*[/\\\\].*');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'sakrammahullur12@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidLat(lat) {
+      return (lat is int || lat is float) && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLng(lng) {
+      return (lng is int || lng is float) && lng >= -180 && lng <= 180;
+    }
+
+    function isValidObstacleCategory(category) {
+      return category in [
+        'ROAD_CONSTRUCTION',
+        'BROKEN_FOOTPATH',
+        'OPEN_MANHOLE',
+        'PARKED_VEHICLE',
+        'BLOCKED_SIDEWALK',
+        'FALLEN_TREE',
+        'UNSAFE_CROSSING',
+        'OTHER'
+      ];
+    }
+
+    function isValidObstacleStatus(status) {
+      return status in [
+        'REPORTED_UNVERIFIED',
+        'VERIFIED',
+        'RESOLVED',
+        'OUTDATED'
+      ];
+    }
+
+    // =========================================================================
+    // Standalone Schema Validators
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'role',
+          'accessibilityMode',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'photoUrl',
+          'role',
+          'accessibilityMode',
+          'language',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.role in ['member', 'admin'] &&
+        data.accessibilityMode in ['BLIND', 'LOW_VISION', 'STANDARD'] &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSavedPlace(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'name',
+          'address',
+          'latitude',
+          'longitude',
+          'category',
+          'saved',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'name',
+          'address',
+          'latitude',
+          'longitude',
+          'category',
+          'saved',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.address is string && data.address.size() <= 300 &&
+        isValidLat(data.latitude) &&
+        isValidLng(data.longitude) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 48 &&
+        data.saved is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidObstacleReport(data) {
+      return data.keys().hasAll([
+          'userId',
+          'reporterName',
+          'category',
+          'description',
+          'latitude',
+          'longitude',
+          'status',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'reporterName',
+          'category',
+          'description',
+          'latitude',
+          'longitude',
+          'status',
+          'visibility',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120 &&
+        isValidObstacleCategory(data.category) &&
+        data.description is string && data.description.size() <= 600 &&
+        isValidLat(data.latitude) &&
+        isValidLng(data.longitude) &&
+        isValidObstacleStatus(data.status) &&
+        data.visibility in ['community', 'private'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        (incoming().role == 'member' || (isAdmin() && incoming().role == 'admin'));
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        (request.auth.uid == userId || isAdmin()) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'photoUrl',
+              'accessibilityMode',
+              'language',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      match /places/{placeId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(placeId) &&
+          request.auth.uid == userId &&
+          isValidSavedPlace(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          isValidId(placeId) &&
+          request.auth.uid == userId &&
+          isValidSavedPlace(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'address',
+            'latitude',
+            'longitude',
+            'category',
+            'saved',
+            'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+
+    match /obstacle_reports/{reportId} {
+      allow get: if isSignedIn() && (
+        existing().visibility == 'community' ||
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.visibility == 'community' ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidObstacleReport(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        (
+          incoming().status == 'REPORTED_UNVERIFIED' ||
+          (isAdmin() && incoming().status == 'VERIFIED')
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidObstacleReport(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().reporterName == existing().reporterName &&
+        incoming().category == existing().category &&
+        incoming().latitude == existing().latitude &&
+        incoming().longitude == existing().longitude &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Tier 0: Verified Admin moderation (can verify, reopen, edit description/visibility/status)
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'description',
+              'status',
+              'visibility',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 1: Report Owner (cannot self-verify or edit terminal RESOLVED report)
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'RESOLVED' &&
+            incoming().visibility == existing().visibility &&
+            incoming().status in ['REPORTED_UNVERIFIED', 'RESOLVED', 'OUTDATED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'description',
+              'status',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Community Contributor (may mark non-terminal community report RESOLVED or OUTDATED)
+          (
+            existing().visibility == 'community' &&
+            existing().status != 'RESOLVED' &&
+            incoming().status in ['RESOLVED', 'OUTDATED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

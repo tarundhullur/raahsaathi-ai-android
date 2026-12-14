@@ -1,0 +1,6 @@
+{
+  "name": "RaahSaathi AI",
+  "description": "AI-powered accessible walking navigation and rear-camera environmental awareness assistant for blind and low-vision pedestrians.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
